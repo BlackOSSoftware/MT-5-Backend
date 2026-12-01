@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.model.js';
 import { respondAppLocked } from '../utils/appLock.js';
+import { isAccountSuspended } from '../services/accountSuspension.service.js';
 
 export async function authMiddleware(req, res, next) {
   try {
@@ -55,6 +56,15 @@ export async function authMiddleware(req, res, next) {
       return res.status(403).json({
         success: false,
         message: 'Email not verified'
+      });
+    }
+
+    // Suspended admin / sub-admin / broker client — block even with a
+    // still-valid access token (tokens live up to 30 days).
+    if (await isAccountSuspended(user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been suspended'
       });
     }
 

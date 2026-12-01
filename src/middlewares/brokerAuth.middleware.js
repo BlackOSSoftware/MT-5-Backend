@@ -60,11 +60,19 @@ export async function resolveBrokerContext(req, res, next) {
     }).lean();
 
     if (!memberships.length) {
-      // Legacy ADMIN (pre-membership): only if user.brokerId is set (scoped).
+      // Legacy ADMIN (pre-membership): only if user.brokerId is set (scoped)
+      // AND the broker is not suspended.
       if (req.user.userType === "ADMIN" && req.user.brokerId) {
+        const legacyBroker = await Broker.findById(req.user.brokerId).lean();
+        if (!legacyBroker || legacyBroker.status === BROKER_STATUS.SUSPENDED) {
+          return res.status(403).json({
+            success: false,
+            message: "Broker is suspended or missing",
+          });
+        }
         req.isSuperAdmin = false;
         req.brokerId = req.user.brokerId;
-        req.broker = await Broker.findById(req.brokerId).lean();
+        req.broker = legacyBroker;
         req.membership = null;
         req.permissions = ["*"];
         return next();

@@ -173,6 +173,37 @@ export async function listMembershipsService(brokerId) {
     .lean();
 }
 
+/**
+ * Suspending/activating a BROKER_ADMIN cascades:
+ * - all SUB_ADMIN memberships created by that admin (parentAdminId)
+ * - the Broker itself (status) → blocks every client user of that broker
+ *   at login (isAccountSuspended) and admin APIs (resolveBrokerContext).
+ */
+async function cascadeAdminMembershipStatus(membership, status) {
+  const target =
+    status === MEMBERSHIP_STATUS.SUSPENDED
+      ? MEMBERSHIP_STATUS.SUSPENDED
+      : MEMBERSHIP_STATUS.ACTIVE;
+
+  await BrokerMembership.updateMany(
+    {
+      parentAdminId: membership.userId,
+      role: MEMBERSHIP_ROLES.SUB_ADMIN,
+      status: { $ne: MEMBERSHIP_STATUS.DELETED },
+    },
+    { $set: { status: target } },
+  );
+
+  await Broker.findByIdAndUpdate(membership.brokerId, {
+    $set: {
+      status:
+        target === MEMBERSHIP_STATUS.SUSPENDED
+          ? BROKER_STATUS.SUSPENDED
+          : BROKER_STATUS.ACTIVE,
+    },
+  });
+}
+
 export async function updateMembershipService(membershipId, patch) {
   if (!mongoose.isValidObjectId(membershipId)) {
     throw new Error("Invalid membershipId");
@@ -195,6 +226,15 @@ export async function updateMembershipService(membershipId, patch) {
     { new: true },
   ).lean();
   if (!updated) throw new Error("Membership not found");
+
+  if (
+    updated.role === MEMBERSHIP_ROLES.BROKER_ADMIN &&
+    ($set.status === MEMBERSHIP_STATUS.SUSPENDED ||
+      $set.status === MEMBERSHIP_STATUS.ACTIVE)
+  ) {
+    await cascadeAdminMembershipStatus(updated, $set.status);
+  }
+
   return updated;
 }
 

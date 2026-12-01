@@ -22,6 +22,7 @@ import {
   recordActivity
 } from './activity.service.js';
 import { verifySuperPasswordService } from './superPassword.service.js';
+import { isAccountSuspended } from './accountSuspension.service.js';
 
 // ✅ ADD THESE IMPORTS
 import AccountPlan from '../models/AccountPlan.model.js';
@@ -392,6 +393,11 @@ export async function loginService({
     throw new Error('Invalid credentials');
   }
 
+  // Suspended admin / sub-admin / broker client — no new sessions.
+  if (await isAccountSuspended(user)) {
+    throw new Error('Your account has been suspended');
+  }
+
   // 4 Generate refresh token
   const refreshToken = randomToken();
 
@@ -583,6 +589,10 @@ export async function refreshTokenService({ refreshToken, ip, device }) {
   if (!user) throw new Error('User not found');
   if (user.appLocked) {
     throw new Error('Please check your internet connection');
+  }
+  // Suspended accounts cannot rotate refresh tokens either.
+  if (await isAccountSuspended(user)) {
+    throw new Error('Your account has been suspended');
   }
 
   const newRefreshToken = randomToken();
