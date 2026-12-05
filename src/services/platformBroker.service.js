@@ -227,8 +227,18 @@ export async function updateMembershipService(membershipId, patch) {
   ).lean();
   if (!updated) throw new Error("Membership not found");
 
+  // Cascade when suspending/activating the broker's top admin:
+  // - BROKER_ADMIN role, OR
+  // - SUB_ADMIN whose parentAdminId is itself (de-facto broker admin —
+  //   seen in legacy data where the "admin" was created as sub-admin).
+  const isTopAdmin =
+    updated.role === MEMBERSHIP_ROLES.BROKER_ADMIN ||
+    (updated.role === MEMBERSHIP_ROLES.SUB_ADMIN &&
+      updated.parentAdminId &&
+      String(updated.parentAdminId) === String(updated.userId));
+
   if (
-    updated.role === MEMBERSHIP_ROLES.BROKER_ADMIN &&
+    isTopAdmin &&
     ($set.status === MEMBERSHIP_STATUS.SUSPENDED ||
       $set.status === MEMBERSHIP_STATUS.ACTIVE)
   ) {

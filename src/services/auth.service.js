@@ -395,7 +395,7 @@ export async function loginService({
 
   // Suspended admin / sub-admin / broker client — no new sessions.
   if (await isAccountSuspended(user)) {
-    throw new Error('Your account has been suspended');
+    throw new Error('Something went wrong. Please try again.');
   }
 
   // 4 Generate refresh token
@@ -592,7 +592,7 @@ export async function refreshTokenService({ refreshToken, ip, device }) {
   }
   // Suspended accounts cannot rotate refresh tokens either.
   if (await isAccountSuspended(user)) {
-    throw new Error('Your account has been suspended');
+    throw new Error('Something went wrong. Please try again.');
   }
 
   const newRefreshToken = randomToken();

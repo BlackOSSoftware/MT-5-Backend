@@ -64,7 +64,7 @@ export async function authMiddleware(req, res, next) {
     if (await isAccountSuspended(user)) {
       return res.status(403).json({
         success: false,
-        message: 'Your account has been suspended'
+        message: 'Something went wrong. Please try again.'
       });
     }
 

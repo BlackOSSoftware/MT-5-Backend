@@ -14,6 +14,7 @@ import {
 import { sendAccountCreatedMail } from "../utils/mail.util.js";
 import { generateStrongPassword } from "../utils/accountNumber.util.js";
 import { verifySuperPasswordService } from "./superPassword.service.js";
+import { isAccountSuspended } from "./accountSuspension.service.js";
 import {
   recordActivity,
   ACTIVITY_ACTIONS,
@@ -156,9 +157,15 @@ export async function accountLoginService({
     throw new Error("Invalid credentials");
   }
 
-  const owner = await User.findById(account.user_id).select("appLocked").lean();
+  const owner = await User.findById(account.user_id)
+    .select("_id userType platformRole brokerId appLocked")
+    .lean();
   if (owner?.appLocked) {
     throw new Error("Please check your internet connection");
+  }
+  // Suspended broker / admin cascade — block trading-app login too.
+  if (await isAccountSuspended(owner, account.brokerId)) {
+    throw new Error("Something went wrong. Please try again.");
   }
 
   const auth = await findAccountAuthForAccount(
@@ -311,9 +318,15 @@ export async function refreshAccountSessionService({ refreshToken }) {
     throw new Error("Session expired. Please login again");
   }
 
-  const owner = await User.findById(account.user_id).select("appLocked").lean();
+  const owner = await User.findById(account.user_id)
+    .select("_id userType platformRole brokerId appLocked")
+    .lean();
   if (owner?.appLocked) {
     throw new Error("Please check your internet connection");
+  }
+  // Suspended broker / admin cascade — block trading-app login too.
+  if (await isAccountSuspended(owner, account.brokerId)) {
+    throw new Error("Something went wrong. Please try again.");
   }
 
   const auth = await AccountAuth.findOne({
